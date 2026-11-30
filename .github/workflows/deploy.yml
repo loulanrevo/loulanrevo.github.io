@@ -1,0 +1,68 @@
+name: Build & Deploy Blog
+
+# 推送到 source 分支（Markdown 源码 / 配置 / 构建脚本）后，
+# 在云端安装依赖、构建中英日三语站点，并发布到 main 分支（GitHub Pages）。
+on:
+  push:
+    branches:
+      - source
+    paths:
+      - 'source-zh/**'
+      - 'source-en/**'
+      - 'source-ja/**'
+      - 'source/**'
+      - 'scaffolds/**'
+      - 'scripts/**'
+      - 'tools/**'
+      - '_config*.yml'
+      - 'config.*.yml'
+      - 'hexo-multiple-language.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blog-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Configure git identity and token
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global url."https://x-access-token:$env:GITHUB_TOKEN@github.com/".insteadOf "https://github.com/"
+
+      - name: Build and deploy to main
+        run: npm run deploy
+
+      - name: Verify output exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "public/index.html")) { throw "public/index.html 未生成，构建失败" }
+          Write-Host "public 目录文件数: $((Get-ChildItem -Recurse public | Measure-Object).Count)"
