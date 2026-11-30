@@ -34,6 +34,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
 
+    # Hexo 解析 front-matter 时用 config 里的 timezone，
+    # 但生成 YYYY/MM/DD 目录时用进程本地时区；CI 默认 UTC 会让所有文章
+    # 的永久链接少一天。这里固定成与本地一致的中国时区。
+    env:
+      TZ: Asia/Shanghai
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
